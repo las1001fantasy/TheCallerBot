@@ -24,6 +24,7 @@ from .fleaflicker import (
     SPORTS, DraftState, FleaflickerError, Team, _fmt, detect_sport, fetch_roster, fetch_scoreboard, fetch_standings,
     fetch_owners, fetch_state, roster_issues,
 )
+from . import sleeper
 from .i18n import LANG_WORDS, t
 from .storage import Storage
 
@@ -177,7 +178,15 @@ async def require_league(update: Update, ctx: ContextTypes.DEFAULT_TYPE, manager
 
 
 async def load_state(ctx: ContextTypes.DEFAULT_TYPE, league) -> DraftState:
+    if league["sport"] == sleeper.PLATFORM:
+        return await sleeper.fetch_state(http(ctx), league["league_id"])
     return await fetch_state(http(ctx), league["league_id"], league["sport"])
+
+
+def fleaflicker_only(league) -> None:
+    """Clasificación, resultados y plantillas aún solo funcionan con Fleaflicker."""
+    if league["sport"] == sleeper.PLATFORM:
+        raise sleeper.SleeperError("esta orden aún no está disponible para ligas de Sleeper")
 
 
 def telegram_of(team: Team, users: dict[str, str]) -> list[str]:
@@ -237,8 +246,12 @@ async def cmd_setleague(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
     commish = mention(rest[0]) if rest and rest[0].upper() not in SPORTS else None
     sport = next((a.upper() for a in rest if a.upper() in SPORTS), None)
     try:
-        sport = sport or await detect_sport(http(ctx), league_id)
-        state = await fetch_state(http(ctx), league_id, sport)
+        if sleeper.is_sleeper_id(league_id):
+            sport = sleeper.PLATFORM
+            state = await sleeper.fetch_state(http(ctx), league_id)
+        else:
+            sport = sport or await detect_sport(http(ctx), league_id)
+            state = await fetch_state(http(ctx), league_id, sport)
     except (FleaflickerError, httpx.HTTPError) as e:
         await reply(update, t(lang, "cant_read", error=e))
         return
@@ -314,15 +327,20 @@ async def cmd_getillegalrosters(update: Update, ctx: ContextTypes.DEFAULT_TYPE) 
     if not league:
         return
     try:
+        fleaflicker_only(league)
         state = await load_state(ctx, league)
     except (FleaflickerError, httpx.HTTPError) as e:
         await reply(update, t(lang_of(league), "ff_error", error=e))
         return
     await reply(update, t(lang_of(league), "checking_rosters"))
-    await reply(update, await illegal_rosters_text(ctx, league, state))
+    try:
+        await reply(update, await illegal_rosters_text(ctx, league, state))
+    except (FleaflickerError, httpx.HTTPError) as e:
+        await reply(update, t(lang_of(league), "ff_error", error=e))
 
 
 async def illegal_rosters_text(ctx: ContextTypes.DEFAULT_TYPE, league, state: DraftState | None = None) -> str:
+    fleaflicker_only(league)
     state = state or await load_state(ctx, league)
     lang = lang_of(league)
     week = None
@@ -518,6 +536,7 @@ async def team_labeler(ctx: ContextTypes.DEFAULT_TYPE, league):
 
 
 async def standings_text(ctx: ContextTypes.DEFAULT_TYPE, league) -> str:
+    fleaflicker_only(league)
     lang = lang_of(league)
     rows = await fetch_standings(http(ctx), league["league_id"], league["sport"])
     label = await team_labeler(ctx, league)
@@ -534,6 +553,7 @@ async def standings_text(ctx: ContextTypes.DEFAULT_TYPE, league) -> str:
 
 
 async def scoreboard_text(ctx: ContextTypes.DEFAULT_TYPE, league, week: int | None = None) -> str:
+    fleaflicker_only(league)
     lang = lang_of(league)
     board = await fetch_scoreboard(http(ctx), league["league_id"], league["sport"], week)
     header = t(lang, "scoreboard_header", week=board.week) if board.week else t(lang, "scoreboard_header_noweek")
@@ -644,6 +664,7 @@ JUST_STARTED = 36 * 3600  # una jornada de NBA/NHL/MLB con menos de 36 h aún se
 async def finished_week(ctx: ContextTypes.DEFAULT_TYPE, league) -> int | None:
     """La jornada que toca enseñar: la actual, salvo que acabe de empezar (sin puntos todavía, o en deportes
     diarios con menos de 36 h), en cuyo caso la anterior. Así el lunes/martes salen los de la semana que acaba."""
+    fleaflicker_only(league)
     current = await fetch_scoreboard(http(ctx), league["league_id"], league["sport"])
     if current.last_day or (current.games and all(g.final for g in current.games)):
         return None  # la actual, sin pedir periodo

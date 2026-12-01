@@ -82,7 +82,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "league_set": "Liga {league_id} ({sport}) asignada a este canal{commish}. {teams} equipos.\n"
                       "Asocia los usuarios con /addTelegramUsers y empieza con /startDraft.",
         "commish_part": ", commish {commish}",
-        "ff_error": "Error leyendo Fleaflicker: {error}",
+        "ff_error": "Error leyendo la liga: {error}",
         "teams_header": "Equipos de la liga {league_id} (Fleaflicker):",
         "no_owner": "sin dueño",
         "no_telegram": "sin Telegram",
@@ -156,7 +156,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "league_set": "Lliga {league_id} ({sport}) assignada a aquest canal{commish}. {teams} equips.\n"
                       "Associa els usuaris amb /addTelegramUsers i comença amb /startDraft.",
         "commish_part": ", commish {commish}",
-        "ff_error": "Error llegint Fleaflicker: {error}",
+        "ff_error": "Error llegint la lliga: {error}",
         "teams_header": "Equips de la lliga {league_id} (Fleaflicker):",
         "no_owner": "sense propietari",
         "no_telegram": "sense Telegram",
